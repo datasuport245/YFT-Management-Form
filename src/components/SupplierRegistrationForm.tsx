@@ -295,6 +295,7 @@ function FieldWrapper({
   error,
   fullWidth,
   badge,
+  hasValue: hasValueOverride,
   children,
 }: {
   id: string;
@@ -304,8 +305,19 @@ function FieldWrapper({
   error?: string;
   fullWidth?: boolean;
   badge?: string;
+  hasValue?: boolean;
   children: React.ReactNode;
 }) {
+  const child = React.Children.only(children);
+  const childValue = React.isValidElement<{ value?: unknown }>(child)
+    ? child.props.value
+    : undefined;
+  const derivedHasValue =
+    typeof childValue === "string"
+      ? childValue.trim().length > 0
+      : childValue !== undefined && childValue !== null;
+  const hasValue = hasValueOverride ?? derivedHasValue;
+
   return (
     <div className={fullWidth ? "md:col-span-2" : ""}>
       <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -336,9 +348,9 @@ function FieldWrapper({
           <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </p>
-      ) : (
+      ) : !hasValue ? (
         <HintBox id={`${id}-hint`} text={hint} />
-      )}
+      ) : null}
     </div>
   );
 }
@@ -370,6 +382,7 @@ function FileAttachmentField({
       required
       error={error}
       badge="Max 8 MB"
+      hasValue={Boolean(file)}
     >
       <div
         className={`flex items-center gap-2 rounded-md border bg-white px-2.5 py-1.5 focus-within:ring-2 ${
@@ -405,6 +418,11 @@ export default function SupplierRegistrationForm() {
   const [isCurrentSaved, setIsCurrentSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [pincodeLookup, setPincodeLookup] = useState<
+    "idle" | "loading" | "success" | "error"
+  >("idle");
+  const [pincodeLookupTrigger, setPincodeLookupTrigger] = useState(0);
+  const [cityOptions, setCityOptions] = useState<string[]>([]);
   const [form, setForm] = useState<SupplierFormState>(INITIAL_FORM_STATE);
   const [files, setFiles] = useState<Record<FileFieldKey, File | null>>({
     inspectionFacilitiesAttachment: null,
@@ -441,6 +459,46 @@ export default function SupplierRegistrationForm() {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    const pincode = form.addressPincode;
+    if (pincode.length !== 6) {
+      setPincodeLookup("idle");
+      setCityOptions([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    setPincodeLookup("loading");
+    setCityOptions([]);
+    fetch(`/api/pincode?pincode=${pincode}`, { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Location not found.");
+        return result as { city: string; cities?: string[]; state: string };
+      })
+      .then((result) => {
+        const cities = result.cities?.length ? result.cities : [result.city];
+        setCityOptions(cities);
+        const matchedState = INDIAN_STATES.find(
+          (stateName) =>
+            stateName.trim().toLowerCase() === result.state.trim().toLowerCase()
+        );
+
+        setForm((current) => ({
+          ...current,
+          addressCity: cities.length === 1 ? cities[0] : "",
+          addressState: matchedState || current.addressState,
+        }));
+        setPincodeLookup("success");
+      })
+      .catch((error) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setPincodeLookup("error");
+      });
+
+    return () => controller.abort();
+  }, [form.addressPincode, pincodeLookupTrigger]);
 
   const inspectionFileRef = useRef<HTMLInputElement | null>(null);
   const materialFileRef = useRef<HTMLInputElement | null>(null);
@@ -783,25 +841,54 @@ export default function SupplierRegistrationForm() {
                     hint="Enter city or town name."
                     error={errors.addressCity}
                   >
-                    <input
-                      id="addressCity"
-                      name="addressCity"
-                      type="text"
-                      required
-                      aria-required="true"
-                      aria-invalid={Boolean(errors.addressCity)}
-                      aria-describedby={
-                        errors.addressCity
-                          ? "addressCity-error"
-                          : "addressCity-hint"
-                      }
-                      placeholder="e.g., Pune"
-                      value={form.addressCity}
-                      onChange={(e) =>
-                        handleFieldChange("addressCity", e.target.value)
-                      }
-                      className={getInputClass(errors.addressCity)}
-                    />
+                    {cityOptions.length > 0 ? (
+                      <select
+                        id="addressCity"
+                        name="addressCity"
+                        required
+                        aria-required="true"
+                        aria-invalid={Boolean(errors.addressCity)}
+                        aria-describedby={
+                          errors.addressCity
+                            ? "addressCity-error"
+                            : "addressCity-hint"
+                        }
+                        value={form.addressCity}
+                        onChange={(e) =>
+                          handleFieldChange("addressCity", e.target.value)
+                        }
+                        className={getInputClass(errors.addressCity)}
+                      >
+                        {cityOptions.length > 1 && (
+                          <option value="">Select city / village</option>
+                        )}
+                        {cityOptions.map((city) => (
+                          <option key={city} value={city}>
+                            {city}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        id="addressCity"
+                        name="addressCity"
+                        type="text"
+                        required
+                        aria-required="true"
+                        aria-invalid={Boolean(errors.addressCity)}
+                        aria-describedby={
+                          errors.addressCity
+                            ? "addressCity-error"
+                            : "addressCity-hint"
+                        }
+                        placeholder="e.g., Pune"
+                        value={form.addressCity}
+                        onChange={(e) =>
+                          handleFieldChange("addressCity", e.target.value)
+                        }
+                        className={getInputClass(errors.addressCity)}
+                      />
+                    )}
                   </FieldWrapper>
 
                   <FieldWrapper
@@ -839,7 +926,15 @@ export default function SupplierRegistrationForm() {
                   <FieldWrapper
                     id="addressPincode"
                     label="Pincode"
-                    hint="Enter 6-digit postal PIN code."
+                      hint={
+                        pincodeLookup === "loading"
+                          ? "Fetching city and state..."
+                          : pincodeLookup === "success"
+                            ? "City and state filled automatically."
+                            : pincodeLookup === "error"
+                              ? "Location not found. Enter city and state manually."
+                              : "Enter 6-digit postal PIN code."
+                      }
                     error={errors.addressPincode}
                   >
                     <input
@@ -859,8 +954,19 @@ export default function SupplierRegistrationForm() {
                       placeholder="e.g., 411026"
                       value={form.addressPincode}
                       onChange={(e) =>
-                        handleFieldChange("addressPincode", e.target.value)
+                        handleFieldChange(
+                          "addressPincode",
+                          e.target.value.replace(/\D/g, "").slice(0, 6)
+                        )
                       }
+                      onKeyDown={(e) => {
+                        if (e.key !== "Enter") return;
+
+                        e.preventDefault();
+                        if (e.currentTarget.value.length === 6) {
+                          setPincodeLookupTrigger((current) => current + 1);
+                        }
+                      }}
                       className={getInputClass(errors.addressPincode)}
                     />
                   </FieldWrapper>
