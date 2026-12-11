@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import PrintableSupplierPdf from "@/components/PrintableSupplierPdf";
 import {
   AlertCircle,
+  CalendarDays,
   CheckCircle2,
   Download,
   Eye,
@@ -187,6 +188,23 @@ const EMAIL_FIELDS: Array<{ key: keyof SupplierFormState; label: string }> = [
 ];
 
 const formatSrNo = (index: number) => `YY/26-${index}`;
+
+const formatDateForDisplay = (value: string) => {
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : value;
+};
+
+const formatDateInput = (value: string) => {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}-${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+};
+
+const toIsoDate = (value: string) => {
+  const match = value.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : value;
+};
 
 const INITIAL_FORM_STATE: SupplierFormState = {
   srNo: formatSrNo(1),
@@ -503,6 +521,7 @@ export default function SupplierRegistrationForm() {
   const inspectionFileRef = useRef<HTMLInputElement | null>(null);
   const materialFileRef = useRef<HTMLInputElement | null>(null);
   const profileFileRef = useRef<HTMLInputElement | null>(null);
+  const establishmentDatePickerRef = useRef<HTMLInputElement | null>(null);
 
   const handleFieldChange = (
     key: keyof SupplierFormState,
@@ -750,7 +769,12 @@ export default function SupplierRegistrationForm() {
           </div>
         )}
 
-        <form onSubmit={handleViewPreview} noValidate className="space-y-5">
+        <form
+          onSubmit={handleViewPreview}
+          noValidate
+          autoComplete="off"
+          className="space-y-5"
+        >
           {/* Section 1: Registration Details */}
           <SectionCard
             id="section-registration"
@@ -787,6 +811,7 @@ export default function SupplierRegistrationForm() {
                   id="supplierName"
                   name="supplierName"
                   type="text"
+                  autoComplete="off"
                   required
                   aria-required="true"
                   aria-invalid={Boolean(errors.supplierName)}
@@ -1213,35 +1238,57 @@ export default function SupplierRegistrationForm() {
 
               <FieldWrapper
                 id="yearOfEstablishment"
-                label="Year of Establishment"
-                hint="Enter the 4-digit year the company was incorporated."
+                label="Date of Establishment"
+                hint="Enter the date the company was incorporated."
                 error={errors.yearOfEstablishment}
+                hasValue={Boolean(form.yearOfEstablishment)}
               >
-                <input
-                  id="yearOfEstablishment"
-                  name="yearOfEstablishment"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={4}
-                  pattern="[0-9]{4}"
-                  required
-                  aria-required="true"
-                  aria-invalid={Boolean(errors.yearOfEstablishment)}
-                  aria-describedby={
-                    errors.yearOfEstablishment
-                      ? "yearOfEstablishment-error"
-                      : "yearOfEstablishment-hint"
-                  }
-                  value={form.yearOfEstablishment}
-                  onChange={(e) =>
-                    handleFieldChange(
-                      "yearOfEstablishment",
-                      e.target.value.replace(/\D/g, "").slice(0, 4)
-                    )
-                  }
-                  placeholder="e.g., 2000"
-                  className={getInputClass(errors.yearOfEstablishment)}
-                />
+                <div className="relative">
+                  <input
+                    id="yearOfEstablishment"
+                    name="yearOfEstablishment"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={10}
+                    pattern="\d{2}-\d{2}-\d{4}"
+                    required
+                    aria-required="true"
+                    aria-invalid={Boolean(errors.yearOfEstablishment)}
+                    aria-describedby={
+                      errors.yearOfEstablishment
+                        ? "yearOfEstablishment-error"
+                        : "yearOfEstablishment-hint"
+                    }
+                    value={formatDateForDisplay(form.yearOfEstablishment)}
+                    onChange={(e) =>
+                      handleFieldChange(
+                        "yearOfEstablishment",
+                        formatDateInput(e.target.value)
+                      )
+                    }
+                    placeholder="DD-MM-YYYY"
+                    className={`${getInputClass(errors.yearOfEstablishment)} pr-10`}
+                  />
+                  <button
+                    type="button"
+                    aria-label="Open establishment date picker"
+                    onClick={() => establishmentDatePickerRef.current?.showPicker()}
+                    className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-slate-600 hover:text-[#124e66]"
+                  >
+                    <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <input
+                    ref={establishmentDatePickerRef}
+                    type="date"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    value={toIsoDate(form.yearOfEstablishment)}
+                    onChange={(e) =>
+                      handleFieldChange("yearOfEstablishment", e.target.value)
+                    }
+                    className="pointer-events-none absolute h-0 w-0 opacity-0"
+                  />
+                </div>
               </FieldWrapper>
 
               <FieldWrapper
