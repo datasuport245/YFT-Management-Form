@@ -1214,13 +1214,16 @@ export default function SupplierRegistrationForm() {
               <FieldWrapper
                 id="yearOfEstablishment"
                 label="Year of Establishment"
-                hint="Select the date or year the company was incorporated."
+                hint="Enter the 4-digit year the company was incorporated."
                 error={errors.yearOfEstablishment}
               >
                 <input
                   id="yearOfEstablishment"
                   name="yearOfEstablishment"
-                  type="date"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  pattern="[0-9]{4}"
                   required
                   aria-required="true"
                   aria-invalid={Boolean(errors.yearOfEstablishment)}
@@ -1231,8 +1234,12 @@ export default function SupplierRegistrationForm() {
                   }
                   value={form.yearOfEstablishment}
                   onChange={(e) =>
-                    handleFieldChange("yearOfEstablishment", e.target.value)
+                    handleFieldChange(
+                      "yearOfEstablishment",
+                      e.target.value.replace(/\D/g, "").slice(0, 4)
+                    )
                   }
+                  placeholder="e.g., 2000"
                   className={getInputClass(errors.yearOfEstablishment)}
                 />
               </FieldWrapper>
