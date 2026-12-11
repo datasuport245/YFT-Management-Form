@@ -11,6 +11,11 @@ export const metadata: Metadata = {
   title: "Supplier Registration Form — Yathartha Yantra Udyog",
   description:
     "Supplier Registration Form for Yathartha Yantra Udyog with structured sections, field tags, and guidance hints.",
+  icons: {
+    icon: "/logo.jpg",
+    shortcut: "/logo.jpg",
+    apple: "/logo.jpg",
+  },
 };
 
 export default function RootLayout({

@@ -3,8 +3,7 @@ import React from "react";
 export interface PrintableSupplierData {
   srNo: string;
   supplierName: string;
-  addressLine1: string;
-  addressLine2: string;
+  address: string;
   addressCity: string;
   addressState: string;
   addressPincode: string;
@@ -180,15 +179,9 @@ export default function PrintableSupplierPdf({
                 </p>
                 <div className="mt-1 grid grid-cols-2 gap-x-5 gap-y-1 text-[10px]">
                   <div>
-                    <span className="text-slate-500">Address Line 1: </span>
+                    <span className="text-slate-500">Address: </span>
                     <span className="font-semibold text-slate-900">
-                      {form.addressLine1 || "—"}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Address Line 2: </span>
-                    <span className="font-semibold text-slate-900">
-                      {form.addressLine2 || "—"}
+                      {form.address || "—"}
                     </span>
                   </div>
                   <div>
