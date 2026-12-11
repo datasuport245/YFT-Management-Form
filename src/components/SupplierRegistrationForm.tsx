@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import PrintableSupplierPdf from "@/components/PrintableSupplierPdf";
 import {
   AlertCircle,
@@ -82,8 +82,7 @@ const OTHER_INFO_OPTIONS = [
 interface SupplierFormState {
   srNo: string;
   supplierName: string;
-  addressLine1: string;
-  addressLine2: string;
+  address: string;
   addressCity: string;
   addressState: string;
   addressPincode: string;
@@ -131,8 +130,7 @@ const REQUIRED_TEXT_FIELDS: Array<{
   label: string;
 }> = [
   { key: "supplierName", label: "Supplier Name" },
-  { key: "addressLine1", label: "Address Line 1" },
-  { key: "addressLine2", label: "Address Line 2" },
+  { key: "address", label: "Address" },
   { key: "addressCity", label: "City" },
   { key: "addressState", label: "Supplier Address State" },
   { key: "addressPincode", label: "Pincode" },
@@ -193,8 +191,7 @@ const formatSrNo = (index: number) => `YY/26-${index}`;
 const INITIAL_FORM_STATE: SupplierFormState = {
   srNo: formatSrNo(1),
   supplierName: "",
-  addressLine1: "",
-  addressLine2: "",
+  address: "",
   addressCity: "",
   addressState: "",
   addressPincode: "",
@@ -406,6 +403,7 @@ function FileAttachmentField({
 export default function SupplierRegistrationForm() {
   const [serialIndex, setSerialIndex] = useState(1);
   const [isCurrentSaved, setIsCurrentSaved] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [form, setForm] = useState<SupplierFormState>(INITIAL_FORM_STATE);
   const [files, setFiles] = useState<Record<FileFieldKey, File | null>>({
@@ -418,6 +416,31 @@ export default function SupplierRegistrationForm() {
     type: "success" | "error";
     text: string;
   } | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    fetch("/api/supplier-submissions", { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Unable to get serial number.");
+        return result as { srNo?: string };
+      })
+      .then((result) => {
+        const match = result.srNo?.match(/-(\d+)$/);
+        if (!isMounted || !result.srNo || !match) return;
+
+        setSerialIndex(Number(match[1]));
+        setForm((current) => ({ ...current, srNo: result.srNo as string }));
+      })
+      .catch(() => {
+        // Keep the initial value as a fallback if the Sheet is temporarily unavailable.
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const inspectionFileRef = useRef<HTMLInputElement | null>(null);
   const materialFileRef = useRef<HTMLInputElement | null>(null);
@@ -496,7 +519,20 @@ export default function SupplierRegistrationForm() {
     }
 
     setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+    const firstErrorKey = Object.keys(nextErrors)[0];
+    if (firstErrorKey) {
+      requestAnimationFrame(() => {
+        const firstErrorField = document.getElementById(firstErrorKey);
+        if (!firstErrorField) return;
+
+        firstErrorField.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (firstErrorField instanceof HTMLElement) {
+          firstErrorField.focus({ preventScroll: true });
+        }
+      });
+    }
+
+    return !firstErrorKey;
   };
 
   const handleViewPreview = (e: React.FormEvent) => {
@@ -513,12 +549,50 @@ export default function SupplierRegistrationForm() {
     setIsPreviewOpen(true);
   };
 
-  const handleFinalSubmit = () => {
-    setIsCurrentSaved(true);
-    setStatusMessage({
-      type: "success",
-      text: `Supplier "${form.supplierName.trim()}" (${form.srNo}) submitted successfully. You can now download the PDF.`,
-    });
+  const handleFinalSubmit = async () => {
+    setIsSubmitting(true);
+    setStatusMessage(null);
+
+    try {
+      const submission = new FormData();
+      submission.append("form", JSON.stringify(form));
+      Object.entries(files).forEach(([key, file]) => {
+        if (file) submission.append(key, file, file.name);
+      });
+
+      const response = await fetch("/api/supplier-submissions", {
+        method: "POST",
+        body: submission,
+      });
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(result.error || "Submission failed.");
+      }
+
+      if (result.srNo) {
+        const match = result.srNo.match(/-(\d+)$/);
+        if (match) setSerialIndex(Number(match[1]));
+        setForm((current) => ({ ...current, srNo: result.srNo }));
+      }
+
+      setIsCurrentSaved(true);
+      setIsPreviewOpen(true);
+      setStatusMessage({
+        type: "success",
+        text: `Supplier "${form.supplierName.trim()}" (${form.srNo}) submitted successfully. You can now download the PDF.`,
+      });
+    } catch (error) {
+      setStatusMessage({
+        type: "error",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Unable to submit the form. Please try again.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleClear = () => {
@@ -679,58 +753,27 @@ export default function SupplierRegistrationForm() {
                 </div>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <FieldWrapper
-                    id="addressLine1"
-                    label="Address Line 1"
-                    hint="Building, plot no., street, or industrial estate name."
-                    error={errors.addressLine1}
+                    id="address"
+                    label="Address"
+                    hint="Enter the complete supplier address, including building, plot, street, area, or landmark details."
+                    error={errors.address}
                     fullWidth
                   >
-                    <input
-                      id="addressLine1"
-                      name="addressLine1"
-                      type="text"
+                    <textarea
+                      id="address"
+                      name="address"
                       required
                       aria-required="true"
-                      aria-invalid={Boolean(errors.addressLine1)}
+                      aria-invalid={Boolean(errors.address)}
                       aria-describedby={
-                        errors.addressLine1
-                          ? "addressLine1-error"
-                          : "addressLine1-hint"
+                        errors.address ? "address-error" : "address-hint"
                       }
-                      placeholder="e.g., Plot No. J-42, MIDC Bhosari"
-                      value={form.addressLine1}
+                      placeholder="e.g., Plot No. J-42, MIDC Bhosari, Sector 7, Near Telephone Exchange"
+                      value={form.address}
                       onChange={(e) =>
-                        handleFieldChange("addressLine1", e.target.value)
+                        handleFieldChange("address", e.target.value)
                       }
-                      className={getInputClass(errors.addressLine1)}
-                    />
-                  </FieldWrapper>
-
-                  <FieldWrapper
-                    id="addressLine2"
-                    label="Address Line 2"
-                    hint="Area, landmark, phase, or sector details."
-                    error={errors.addressLine2}
-                    fullWidth
-                  >
-                    <input
-                      id="addressLine2"
-                      name="addressLine2"
-                      type="text"
-                      required
-                      aria-required="true"
-                      aria-invalid={Boolean(errors.addressLine2)}
-                      aria-describedby={
-                        errors.addressLine2
-                          ? "addressLine2-error"
-                          : "addressLine2-hint"
-                      }
-                      placeholder="e.g., Sector 7, Near Telephone Exchange"
-                      value={form.addressLine2}
-                      onChange={(e) =>
-                        handleFieldChange("addressLine2", e.target.value)
-                      }
-                      className={getInputClass(errors.addressLine2)}
+                      className={`${getInputClass(errors.address)} min-h-24 resize-y`}
                     />
                   </FieldWrapper>
 
@@ -1730,7 +1773,7 @@ export default function SupplierRegistrationForm() {
           </SectionCard>
 
           {/* Bottom Action Bar */}
-          <div className="no-print flex flex-wrap items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+          <div className="no-print sticky bottom-4 z-30 flex flex-wrap items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-5 py-4 shadow-lg backdrop-blur-sm">
             <button
               type="submit"
               className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-[#124e66] px-5 py-2 text-xs font-bold tracking-wider text-white uppercase shadow-sm transition hover:bg-[#0d3b52] focus:outline-none focus:ring-2 focus:ring-[#124e66]/40"
@@ -1748,16 +1791,6 @@ export default function SupplierRegistrationForm() {
               Clear
             </button>
 
-            {isCurrentSaved && (
-              <button
-                type="button"
-                onClick={handleDownloadPdf}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-[#c25900] px-5 py-2 text-xs font-bold tracking-wider text-white uppercase shadow-sm transition hover:bg-[#a64b00] focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                Download PDF
-              </button>
-            )}
           </div>
         </form>
       </main>
@@ -1787,7 +1820,7 @@ export default function SupplierRegistrationForm() {
               </div>
               <button
                 type="button"
-                onClick={() => setIsPreviewOpen(false)}
+                onClick={isCurrentSaved ? handleClear : () => setIsPreviewOpen(false)}
                 aria-label="Close preview window"
                 className="cursor-pointer rounded-lg p-1.5 text-sky-100 transition hover:bg-white/15 hover:text-white"
               >
@@ -1813,8 +1846,7 @@ export default function SupplierRegistrationForm() {
                   items: [
                     ["Sr. No.", form.srNo],
                     ["Supplier Name", form.supplierName],
-                    ["Address Line 1", form.addressLine1],
-                    ["Address Line 2", form.addressLine2],
+                    ["Address", form.address],
                     ["City", form.addressCity],
                     ["State (Address)", form.addressState],
                     ["Pincode", form.addressPincode],
@@ -1937,33 +1969,45 @@ export default function SupplierRegistrationForm() {
 
             {/* Modal Footer */}
             <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
-              <button
-                type="button"
-                onClick={() => setIsPreviewOpen(false)}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-bold tracking-wider text-slate-700 uppercase shadow-xs transition hover:bg-slate-100"
-              >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                Edit / Update
-              </button>
-
               {!isCurrentSaved ? (
-                <button
-                  type="button"
-                  onClick={handleFinalSubmit}
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-[#16803c] px-5 py-2 text-xs font-bold tracking-wider text-white uppercase shadow-sm transition hover:bg-[#136931]"
-                >
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                  Submit
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setIsPreviewOpen(false)}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-bold tracking-wider text-slate-700 uppercase shadow-xs transition hover:bg-slate-100"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    Edit / Update
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleFinalSubmit}
+                    disabled={isSubmitting}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-[#16803c] px-5 py-2 text-xs font-bold tracking-wider text-white uppercase shadow-sm transition hover:bg-[#136931] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                    {isSubmitting ? "Submitting..." : "Submit"}
+                  </button>
+                </>
               ) : (
-                <button
-                  type="button"
-                  onClick={handleDownloadPdf}
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-[#c25900] px-5 py-2 text-xs font-bold tracking-wider text-white uppercase shadow-sm transition hover:bg-[#a64b00]"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  Download PDF
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={handleDownloadPdf}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-[#c25900] px-5 py-2 text-xs font-bold tracking-wider text-white uppercase shadow-sm transition hover:bg-[#a64b00]"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    Download PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClear}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-slate-500 px-5 py-2 text-xs font-bold tracking-wider text-white uppercase shadow-sm transition hover:bg-slate-600"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Close
+                  </button>
+                </>
               )}
             </div>
           </div>
