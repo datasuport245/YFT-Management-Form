@@ -18,7 +18,6 @@ export interface PrintableSupplierData {
   natureOfIndustry: string;
   yearOfEstablishment: string;
   turnOver: string;
-  state: string;
   salesTaxNoDate: string;
   gstNoDate: string;
   eccNo: string;
@@ -234,7 +233,7 @@ export default function PrintableSupplierPdf({
               />
               <InfoField
                 tag="2.4"
-                label="During Working Hrs."
+                label="Working Hours"
                 value={form.workingHours}
               />
             </div>
@@ -254,20 +253,19 @@ export default function PrintableSupplierPdf({
                 value={form.yearOfEstablishment}
               />
               <InfoField tag="3.3" label="Turn Over" value={form.turnOver} />
-              <InfoField tag="3.4" label="State" value={form.state} />
               <InfoField
-                tag="3.5"
+                tag="3.4"
                 label="Sales Tax No. & Date"
                 value={form.salesTaxNoDate}
               />
               <InfoField
-                tag="3.6"
+                tag="3.5"
                 label="GST No. & Date"
                 value={form.gstNoDate}
               />
-              <InfoField tag="3.7" label="ECC No." value={form.eccNo} />
+              <InfoField tag="3.6" label="ECC No." value={form.eccNo} />
               <InfoField
-                tag="3.8"
+                tag="3.7"
                 label="SSI Regn. No. & Date"
                 value={form.ssiRegnNoDate}
               />

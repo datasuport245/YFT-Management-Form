@@ -70,6 +70,18 @@ const INDIAN_STATES = [
 
 const YES_NO_OPTIONS = ["No", "Yes"];
 
+const WORKING_HOURS_OPTIONS = ["Shift A", "Shift A&B"];
+
+const DESIGNATION_OPTIONS = [
+  "Owner",
+  "MD",
+  "CEO",
+  "General Manager",
+  "Plant Head",
+  "Quality Head",
+  "Manager",
+];
+
 const OTHER_INFO_OPTIONS = [
   "None",
   "ISO 9001 Certified",
@@ -96,9 +108,9 @@ interface SupplierFormState {
   contactPhone: string;
   workingHours: string;
   natureOfIndustry: string;
+  natureOfIndustryOther: string;
   yearOfEstablishment: string;
   turnOver: string;
-  state: string;
   salesTaxNoDate: string;
   gstNoDate: string;
   eccNo: string;
@@ -142,11 +154,10 @@ const REQUIRED_TEXT_FIELDS: Array<{
   { key: "contactPerson", label: "Contact Person" },
   { key: "designation", label: "Designation" },
   { key: "contactPhone", label: "Phone No." },
-  { key: "workingHours", label: "During Working Hrs." },
+  { key: "workingHours", label: "Working Hours" },
   { key: "natureOfIndustry", label: "Nature of Industry" },
   { key: "yearOfEstablishment", label: "Year of Establishment" },
   { key: "turnOver", label: "Turn Over" },
-  { key: "state", label: "State" },
   { key: "salesTaxNoDate", label: "Sales Tax No. & Date" },
   { key: "gstNoDate", label: "GST No. & Date" },
   { key: "eccNo", label: "ECC No." },
@@ -222,9 +233,9 @@ const INITIAL_FORM_STATE: SupplierFormState = {
   contactPhone: "",
   workingHours: "",
   natureOfIndustry: "",
+  natureOfIndustryOther: "",
   yearOfEstablishment: "",
   turnOver: "",
-  state: "",
   salesTaxNoDate: "",
   gstNoDate: "",
   eccNo: "",
@@ -527,14 +538,23 @@ export default function SupplierRegistrationForm() {
     key: keyof SupplierFormState,
     value: string
   ) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    setForm((prev) => ({
+      ...prev,
+      [key]: value,
+      ...(key === "natureOfIndustry" && value !== "Other"
+        ? { natureOfIndustryOther: "" }
+        : {}),
+    }));
     if (isCurrentSaved) {
       setIsCurrentSaved(false);
     }
-    if (errors[key]) {
+    if (errors[key] || (key === "natureOfIndustry" && errors.natureOfIndustryOther)) {
       setErrors((prev) => {
         const next = { ...prev };
         delete next[key];
+        if (key === "natureOfIndustry" && value !== "Other") {
+          delete next.natureOfIndustryOther;
+        }
         return next;
       });
     }
@@ -575,6 +595,13 @@ export default function SupplierRegistrationForm() {
       if (!form[key].trim()) {
         nextErrors[key] = `${label} is required.`;
       }
+    }
+
+    if (
+      form.natureOfIndustry === "Other" &&
+      !form.natureOfIndustryOther.trim()
+    ) {
+      nextErrors.natureOfIndustryOther = "Please specify Nature of Industry.";
     }
 
     for (const { key, label } of EMAIL_FIELDS) {
@@ -631,8 +658,15 @@ export default function SupplierRegistrationForm() {
     setStatusMessage(null);
 
     try {
+      const resolvedForm = {
+        ...form,
+        natureOfIndustry:
+          form.natureOfIndustry === "Other"
+            ? form.natureOfIndustryOther.trim()
+            : form.natureOfIndustry,
+      };
       const submission = new FormData();
-      submission.append("form", JSON.stringify(form));
+      submission.append("form", JSON.stringify(resolvedForm));
       Object.entries(files).forEach(([key, file]) => {
         if (file) submission.append(key, file, file.name);
       });
@@ -1128,25 +1162,31 @@ export default function SupplierRegistrationForm() {
               <FieldWrapper
                 id="designation"
                 label="Designation"
-                hint="Job title or role (e.g., Sales Manager, Director)."
+                hint="Select a designation from the list or type manually."
                 error={errors.designation}
               >
                 <input
                   id="designation"
                   name="designation"
                   type="text"
+                  list="designation-options"
                   required
                   aria-required="true"
                   aria-invalid={Boolean(errors.designation)}
                   aria-describedby={
                     errors.designation ? "designation-error" : "designation-hint"
                   }
-                  placeholder="e.g., Business Development Manager"
+                  placeholder="Select or type designation (e.g., Manager)"
                   value={form.designation}
                   onChange={(e) => handleFieldChange("designation", e.target.value)}
                   className={getInputClass(errors.designation)}
                 />
               </FieldWrapper>
+              <datalist id="designation-options">
+                {DESIGNATION_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt} />
+                ))}
+              </datalist>
 
               <FieldWrapper
                 id="contactPhone"
@@ -1173,25 +1213,30 @@ export default function SupplierRegistrationForm() {
 
               <FieldWrapper
                 id="workingHours"
-                label="During Working Hrs."
-                hint="Preferred calling hours and working days (e.g., Mon–Sat, 9 AM – 6 PM)."
+                label="Working Hours"
+                hint="Select applicable working hours shift."
                 error={errors.workingHours}
               >
-                <input
+                <select
                   id="workingHours"
                   name="workingHours"
-                  type="text"
                   required
                   aria-required="true"
                   aria-invalid={Boolean(errors.workingHours)}
                   aria-describedby={
                     errors.workingHours ? "workingHours-error" : "workingHours-hint"
                   }
-                  placeholder="e.g., 9:00 AM to 6:00 PM (Mon - Sat)"
                   value={form.workingHours}
                   onChange={(e) => handleFieldChange("workingHours", e.target.value)}
                   className={getInputClass(errors.workingHours)}
-                />
+                >
+                  <option value="">Select</option>
+                  {WORKING_HOURS_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
               </FieldWrapper>
             </div>
           </SectionCard>
@@ -1235,6 +1280,35 @@ export default function SupplierRegistrationForm() {
                   ))}
                 </select>
               </FieldWrapper>
+
+              {form.natureOfIndustry === "Other" && (
+                <FieldWrapper
+                  id="natureOfIndustryOther"
+                  label="Specify Nature of Industry"
+                  hint="Please manually enter your nature of industry."
+                  error={errors.natureOfIndustryOther}
+                >
+                  <input
+                    id="natureOfIndustryOther"
+                    name="natureOfIndustryOther"
+                    type="text"
+                    required
+                    aria-required="true"
+                    aria-invalid={Boolean(errors.natureOfIndustryOther)}
+                    aria-describedby={
+                      errors.natureOfIndustryOther
+                        ? "natureOfIndustryOther-error"
+                        : "natureOfIndustryOther-hint"
+                    }
+                    placeholder="e.g., Rubber & Plastic Moulding"
+                    value={form.natureOfIndustryOther}
+                    onChange={(e) =>
+                      handleFieldChange("natureOfIndustryOther", e.target.value)
+                    }
+                    className={getInputClass(errors.natureOfIndustryOther)}
+                  />
+                </FieldWrapper>
+              )}
 
               <FieldWrapper
                 id="yearOfEstablishment"
@@ -1312,32 +1386,6 @@ export default function SupplierRegistrationForm() {
                   onChange={(e) => handleFieldChange("turnOver", e.target.value)}
                   className={getInputClass(errors.turnOver)}
                 />
-              </FieldWrapper>
-
-              <FieldWrapper
-                id="state"
-                label="State"
-                hint="Select the state/UT where the registered unit is located."
-                error={errors.state}
-              >
-                <select
-                  id="state"
-                  name="state"
-                  required
-                  aria-required="true"
-                  aria-invalid={Boolean(errors.state)}
-                  aria-describedby={errors.state ? "state-error" : "state-hint"}
-                  value={form.state}
-                  onChange={(e) => handleFieldChange("state", e.target.value)}
-                  className={getInputClass(errors.state)}
-                >
-                  <option value="">Select</option>
-                  {INDIAN_STATES.map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
               </FieldWrapper>
 
               <FieldWrapper
@@ -2022,16 +2070,20 @@ export default function SupplierRegistrationForm() {
                     ["Contact Person", form.contactPerson],
                     ["Designation", form.designation],
                     ["Phone No.", form.contactPhone],
-                    ["During Working Hrs.", form.workingHours],
+                    ["Working Hours", form.workingHours],
                   ],
                 },
                 {
                   title: "3. Company Details",
                   items: [
-                    ["Nature of Industry", form.natureOfIndustry],
+                    [
+                      "Nature of Industry",
+                      form.natureOfIndustry === "Other"
+                        ? form.natureOfIndustryOther
+                        : form.natureOfIndustry,
+                    ],
                     ["Year of Establishment", form.yearOfEstablishment],
                     ["Turn Over", form.turnOver],
-                    ["State", form.state],
                     ["Sales Tax No. & Date", form.salesTaxNoDate],
                     ["GST No. & Date", form.gstNoDate],
                     ["ECC No.", form.eccNo],
@@ -2176,7 +2228,15 @@ export default function SupplierRegistrationForm() {
       </div>
 
       {/* Stage 2: Dedicated 2-Page A4 Printable PDF Layout */}
-      <PrintableSupplierPdf form={form} />
+      <PrintableSupplierPdf
+        form={{
+          ...form,
+          natureOfIndustry:
+            form.natureOfIndustry === "Other"
+              ? form.natureOfIndustryOther
+              : form.natureOfIndustry,
+        }}
+      />
     </>
   );
 }
