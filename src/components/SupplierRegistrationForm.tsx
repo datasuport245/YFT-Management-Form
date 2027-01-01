@@ -156,7 +156,6 @@ const REQUIRED_TEXT_FIELDS: Array<{
   { key: "majorCustomer4", label: "Major Customer 4" },
   { key: "capacity", label: "Capacity" },
   { key: "processCapability", label: "Process Capability" },
-  { key: "minimumBatchSize", label: "Minimum Batch Size" },
   { key: "customerComplaint", label: "Customer Complaint" },
   { key: "internalRejectionPpm", label: "Internal Rejection PPM" },
   { key: "hazardousCertificate", label: "Hazardous & Toxic Material Certificate" },
@@ -1705,16 +1704,15 @@ export default function SupplierRegistrationForm() {
 
               <FieldWrapper
                 id="minimumBatchSize"
-                label="Minimum Batch Size"
+                label="Minimum Batch Size (Optional)"
                 hint="Minimum order quantity (MOQ) per production run."
+                required={false}
                 error={errors.minimumBatchSize}
               >
                 <input
                   id="minimumBatchSize"
                   name="minimumBatchSize"
                   type="text"
-                  required
-                  aria-required="true"
                   aria-invalid={Boolean(errors.minimumBatchSize)}
                   aria-describedby={
                     errors.minimumBatchSize
