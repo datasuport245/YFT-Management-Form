@@ -130,7 +130,6 @@ interface SupplierFormState {
   hazardousCertificate: string;
   objectionToVisit: string;
   otherInformation: string;
-  customerEmail: string;
 }
 
 type FileFieldKey =
@@ -166,36 +165,19 @@ const REQUIRED_TEXT_FIELDS: Array<{
   { key: "majorCustomer2", label: "Major Customer 2" },
   { key: "majorCustomer3", label: "Major Customer 3" },
   { key: "majorCustomer4", label: "Major Customer 4" },
-  { key: "paymentTerms", label: "Payment Terms" },
-  { key: "inspectionFacilitiesDetails", label: "Inspection Facilities (Details)" },
-  { key: "materialTestingDetails", label: "Material Testing Facilities (Details)" },
   { key: "capacity", label: "Capacity" },
   { key: "processCapability", label: "Process Capability" },
-  { key: "minimumBatchSize", label: "Minimum Batch Size" },
   { key: "customerComplaint", label: "Customer Complaint" },
   { key: "internalRejectionPpm", label: "Internal Rejection PPM" },
   { key: "hazardousCertificate", label: "Hazardous & Toxic Material Certificate" },
   { key: "objectionToVisit", label: "Any Objection to Customer Visit?" },
-  { key: "otherInformation", label: "Any Other Information?" },
-  { key: "customerEmail", label: "Customer Email" },
 ];
 
-const REQUIRED_FILE_FIELDS: Array<{ key: FileFieldKey; label: string }> = [
-  {
-    key: "inspectionFacilitiesAttachment",
-    label: "Inspection Facilities (Attachment)",
-  },
-  {
-    key: "materialTestingAttachment",
-    label: "Material Testing Facilities (Attachment)",
-  },
-  { key: "companyProfileAttachment", label: "Company Profile Attachment" },
-];
+const REQUIRED_FILE_FIELDS: Array<{ key: FileFieldKey; label: string }> = [];
 
 const EMAIL_FIELDS: Array<{ key: keyof SupplierFormState; label: string }> = [
   { key: "email1", label: "Email - 1" },
   { key: "email2", label: "Email - 2" },
-  { key: "customerEmail", label: "Customer Email" },
 ];
 
 const formatSrNo = (index: number) => `YY/26-${index}`;
@@ -255,7 +237,6 @@ const INITIAL_FORM_STATE: SupplierFormState = {
   hazardousCertificate: "",
   objectionToVisit: "",
   otherInformation: "",
-  customerEmail: "",
 };
 
 const baseInputClass =
@@ -391,6 +372,7 @@ function FileAttachmentField({
   hint,
   file,
   error,
+  required = true,
   inputRef,
   onChange,
 }: {
@@ -400,6 +382,7 @@ function FileAttachmentField({
   hint: string;
   file: File | null;
   error?: string;
+  required?: boolean;
   inputRef: React.RefObject<HTMLInputElement | null>;
   onChange: (name: FileFieldKey, file: File | null) => void;
 }) {
@@ -408,7 +391,7 @@ function FileAttachmentField({
       id={id}
       label={label}
       hint={hint}
-      required
+      required={required}
       error={error}
       badge="Max 8 MB"
       hasValue={Boolean(file)}
@@ -425,8 +408,8 @@ function FileAttachmentField({
           id={id}
           name={name}
           type="file"
-          required
-          aria-required="true"
+          required={required}
+          aria-required={required}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : `${id}-hint`}
           onChange={(e) => onChange(name, e.target.files?.[0] ?? null)}
@@ -644,7 +627,7 @@ export default function SupplierRegistrationForm() {
     if (!validate()) {
       setStatusMessage({
         type: "error",
-        text: "All fields and attachments are mandatory. Please complete the highlighted fields before viewing.",
+        text: "Please complete all mandatory highlighted fields and attachments before viewing.",
       });
       return;
     }
@@ -1620,8 +1603,9 @@ export default function SupplierRegistrationForm() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <FieldWrapper
                 id="paymentTerms"
-                label="Payment Terms"
+                label="Payment Terms (Optional)"
                 hint="Mention standard credit period, advance requirements, or billing terms."
+                required={false}
                 error={errors.paymentTerms}
                 fullWidth
               >
@@ -1629,8 +1613,6 @@ export default function SupplierRegistrationForm() {
                   id="paymentTerms"
                   name="paymentTerms"
                   rows={3}
-                  required
-                  aria-required="true"
                   aria-invalid={Boolean(errors.paymentTerms)}
                   aria-describedby={
                     errors.paymentTerms ? "paymentTerms-error" : "paymentTerms-hint"
@@ -1644,16 +1626,15 @@ export default function SupplierRegistrationForm() {
 
               <FieldWrapper
                 id="inspectionFacilitiesDetails"
-                label="Inspection Facilities (Details)"
+                label="Inspection Facilities (Details) (Optional)"
                 hint="List available instruments (CMM, vernier, micrometer, height gauge, etc.)."
+                required={false}
                 error={errors.inspectionFacilitiesDetails}
               >
                 <textarea
                   id="inspectionFacilitiesDetails"
                   name="inspectionFacilitiesDetails"
                   rows={3}
-                  required
-                  aria-required="true"
                   aria-invalid={Boolean(errors.inspectionFacilitiesDetails)}
                   aria-describedby={
                     errors.inspectionFacilitiesDetails
@@ -1672,8 +1653,9 @@ export default function SupplierRegistrationForm() {
               <FileAttachmentField
                 id="inspectionFacilitiesAttachment"
                 name="inspectionFacilitiesAttachment"
-                label="Inspection Facilities (Attachment)"
+                label="Inspection Facilities (Attachment) (Optional)"
                 hint="Upload equipment list or calibration summary (PDF, DOC, JPG, PNG; Max 8 MB)."
+                required={false}
                 file={files.inspectionFacilitiesAttachment}
                 error={errors.inspectionFacilitiesAttachment}
                 inputRef={inspectionFileRef}
@@ -1682,16 +1664,15 @@ export default function SupplierRegistrationForm() {
 
               <FieldWrapper
                 id="materialTestingDetails"
-                label="Material Testing Facilities (Details)"
+                label="Material Testing Facilities (Details) (Optional)"
                 hint="Describe in-house or NABL-approved lab testing capabilities."
+                required={false}
                 error={errors.materialTestingDetails}
               >
                 <textarea
                   id="materialTestingDetails"
                   name="materialTestingDetails"
                   rows={3}
-                  required
-                  aria-required="true"
                   aria-invalid={Boolean(errors.materialTestingDetails)}
                   aria-describedby={
                     errors.materialTestingDetails
@@ -1710,8 +1691,9 @@ export default function SupplierRegistrationForm() {
               <FileAttachmentField
                 id="materialTestingAttachment"
                 name="materialTestingAttachment"
-                label="Material Testing Facilities (Attachment)"
+                label="Material Testing Facilities (Attachment) (Optional)"
                 hint="Upload lab scope or sample test report (PDF, DOC, JPG, PNG; Max 8 MB)."
+                required={false}
                 file={files.materialTestingAttachment}
                 error={errors.materialTestingAttachment}
                 inputRef={materialFileRef}
@@ -1770,16 +1752,15 @@ export default function SupplierRegistrationForm() {
 
               <FieldWrapper
                 id="minimumBatchSize"
-                label="Minimum Batch Size"
+                label="Minimum Batch Size (Optional)"
                 hint="Minimum order quantity (MOQ) per production run."
+                required={false}
                 error={errors.minimumBatchSize}
               >
                 <input
                   id="minimumBatchSize"
                   name="minimumBatchSize"
                   type="text"
-                  required
-                  aria-required="true"
                   aria-invalid={Boolean(errors.minimumBatchSize)}
                   aria-describedby={
                     errors.minimumBatchSize
@@ -1910,15 +1891,14 @@ export default function SupplierRegistrationForm() {
 
               <FieldWrapper
                 id="otherInformation"
-                label="Any Other Information?"
+                label="Any Other Information? (Optional)"
                 hint="Select additional certifications or status relevant to supplier approval."
+                required={false}
                 error={errors.otherInformation}
               >
                 <select
                   id="otherInformation"
                   name="otherInformation"
-                  required
-                  aria-required="true"
                   aria-invalid={Boolean(errors.otherInformation)}
                   aria-describedby={
                     errors.otherInformation
@@ -1943,40 +1923,14 @@ export default function SupplierRegistrationForm() {
               <FileAttachmentField
                 id="companyProfileAttachment"
                 name="companyProfileAttachment"
-                label="Company Profile Attachment"
+                label="Company Profile Attachment (Optional)"
                 hint="Attach company brochure, ISO certificate, or profile PDF (Max 8 MB)."
+                required={false}
                 file={files.companyProfileAttachment}
                 error={errors.companyProfileAttachment}
                 inputRef={profileFileRef}
                 onChange={handleFileChange}
               />
-
-              <FieldWrapper
-                id="customerEmail"
-                label="Customer Email"
-                hint="The completed PDF will be emailed here after saving."
-                error={errors.customerEmail}
-              >
-                <input
-                  id="customerEmail"
-                  name="customerEmail"
-                  type="email"
-                  required
-                  aria-required="true"
-                  aria-invalid={Boolean(errors.customerEmail)}
-                  aria-describedby={
-                    errors.customerEmail
-                      ? "customerEmail-error"
-                      : "customerEmail-hint"
-                  }
-                  placeholder="e.g., procurement@yatharthayantra.com"
-                  value={form.customerEmail}
-                  onChange={(e) =>
-                    handleFieldChange("customerEmail", e.target.value)
-                  }
-                  className={getInputClass(errors.customerEmail)}
-                />
-              </FieldWrapper>
             </div>
           </SectionCard>
 
@@ -2149,7 +2103,6 @@ export default function SupplierRegistrationForm() {
                           ).toFixed(2)} MB)`
                         : "—",
                     ],
-                    ["Customer Email", form.customerEmail],
                   ],
                 },
               ].map((section) => (

@@ -37,7 +37,6 @@ export interface PrintableSupplierData {
   hazardousCertificate: string;
   objectionToVisit: string;
   otherInformation: string;
-  customerEmail: string;
 }
 
 function PdfHeader({
@@ -374,13 +373,6 @@ export default function PrintableSupplierPdf({
                 tag="5.11"
                 label="Any Other Information?"
                 value={form.otherInformation}
-              />
-              <InfoField
-                tag="5.12"
-                label="Customer Email"
-                value={form.customerEmail}
-                fullWidth
-                highlight
               />
             </div>
           </ModernSection>
